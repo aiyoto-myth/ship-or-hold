@@ -619,16 +619,17 @@ var KEY = 'sh.v1', PROKEY = 'sh.pro', FREE_MAX = 5;
 function blank(){ return {v:1, origin:'', carrier:'fedex', service:2, hubs:['38118'], preset:'plants', th:th0('plants'), buffer:true, shipDays:[1,2,3], ship:'', orders:'', shop:'', example:false}; }
 function th0(k){ var p = PRESETS[k] || PRESETS.custom, o = {}; TH_KEYS.forEach(function(t){ o[t[0]] = p[t[0]]; }); return o; }
 var S = blank();
-function load(){
-  var o = lsGet(KEY, null); if(!o || o.v !== 1) return false;
-  S = Object.assign(blank(), o);
+function tidy(o){   // a saved state made safe to use, or null
+  if(!o || o.v !== 1) return null;
+  var S = Object.assign(blank(), o);
   if(!Array.isArray(S.hubs)) S.hubs = []; if(!Array.isArray(S.shipDays) || !S.shipDays.length) S.shipDays = [1,2,3];
   if(!PRESETS[S.preset]) S.preset = 'custom';
   if(!S.th || typeof S.th !== 'object' || TH_KEYS.some(function(k){ return !(k[0] in S.th) || (S.th[k[0]] !== null && !isFinite(S.th[k[0]])); })) S.th = th0(S.preset);
   if(typeof S.edits !== 'object' || !S.edits) S.edits = {};
   S.service = [1,2,3].indexOf(+S.service) >= 0 ? +S.service : 2;
-  return true;
+  return S;
 }
+function load(){ var o = tidy(lsGet(KEY, null)); if(!o) return false; S = o; return true; }
 function save(){ if(!S.example) lsSet(KEY, S); }
 
 /* ---------- Pro ---------- */
@@ -641,7 +642,7 @@ var PRICE = '$19';
 /* 11-25 (attack fix #6, user approved): gift codes are checked by app-bizz-api; their fingerprints are no longer in this
    page, so they can't be cracked offline. giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
 var GIFT_OK = {};
-function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ return r.json(); }).then(function(j){ GIFT_OK[h] = !!(j && j.ok && j.valid); return GIFT_OK[h]; }, function(){ return false; }); }
+function giftAsk(h){ return fetch('https://app-bizz-api.whop.site/api/verify', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, gift:h})}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(!j || !j.ok) throw new Error('bad reply'); GIFT_OK[h] = !!j.valid; return GIFT_OK[h]; }); }   // rejects when the check itself failed: that is not a wrong code (11-30)
 var GIFT_SHA256 = { indexOf: function(h){ return GIFT_OK[h] ? 0 : -1; }, some: function(){ return true; }, length: 1 };
 var PRO = {key:'', kind:''};
 function loadPro(){ var o = lsGet(PROKEY, null); if(o) PRO = Object.assign(PRO, o); }
@@ -663,7 +664,7 @@ function checkGift(code){
 }
 function verifyLicense(email){
   return fetch(VERIFY_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, email:email})})
-    .then(function(r){ return r.json(); }).then(function(j){ if(j && j.ok) return j; throw new Error('check failed'); });
+    .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(j && j.ok) return j; throw new Error('check failed'); });
 }
 
 /* ---------- measurement (GoatCounter) ----------
@@ -674,7 +675,9 @@ function cleanVia(v){ return String(v || '').toLowerCase().replace(/[^a-z0-9-]/g
 /* Letters (FACTORY 7, 11-25): each recipient has their own code shNNN, and the link they pass on is shNNN-s. The landing event
    keeps the personal code (via-sh012 / via-sh012-s); funnel events use the group (.shmail / .shshare) so each test stays one row.
    A browser that came in on sh012 and then opens sh012-s is the recipient checking their own share link: no via-sh012-s. */
-var VIA_EV = '';
+var VIA_EV = '', UNSHARE = '';
+/* 11-30 (show-secretary's scheme): via-shNNN-s counts once per browser, and a browser that opened shNNN-s first and shNNN later was the
+   recipient after all: it fires unshare-shNNN once, and the ledger takes those off the via-shNNN-s count. */
 /* 11-30: bulk-list letters have codes shbNNNN (and shbNNNN-s). Same treatment, their own group (.shbmail / .shbshare). */
 var LETTER_CODE = /^(sh\d{3}|shb\d{4})(-s)?$/;
 function viaGroup(v){ var m = LETTER_CODE.exec(v); return m ? (m[1].length > 5 ? 'shb' : 'sh') + (m[2] ? 'share' : 'mail') : v; }
@@ -686,7 +689,10 @@ var SRC = (function(){
   try{
     var m = LETTER_CODE.exec(v), seen = seenVias();
     if(m && !m[2] && seen.indexOf(v) < 0){ seen.push(v); localStorage.setItem('sh.vias', JSON.stringify(seen.slice(-20))); }
+    var sent = lsGet('sh.vias_s', []); if(!Array.isArray(sent)) sent = [];   // pass-on links this browser was counted for
+    if(m && !m[2] && sent.indexOf(v + '-s') >= 0){ UNSHARE = v; lsSet('sh.vias_s', sent.filter(function(x){ return x !== v + '-s'; })); }
     if(m && m[2] && seen.indexOf(m[1]) >= 0){ VIA_EV = ''; v = m[1]; }   // own share link: still their own visit
+    else if(m && m[2]){ if(sent.indexOf(v) >= 0) VIA_EV = ''; else { sent.push(v); lsSet('sh.vias_s', sent.slice(-20)); } }
     if(v){ if(v !== 'selftest') localStorage.setItem('sh.src', JSON.stringify({v:v, t:Date.now()})); return viaGroup(v); }
     var o = JSON.parse(localStorage.getItem('sh.src') || 'null');   // last source on this device, kept 30 days
     return o && Date.now() - o.t < 30 * 864e5 ? viaGroup(o.v) : '';
@@ -1073,13 +1079,13 @@ document.addEventListener('click', function(e){
     if(k.indexOf('@') < 0){
       checkGift(k).then(function(ok){ t.disabled = false;
         if(ok){ PRO.key = 'gift:' + k.toUpperCase().replace(/[^A-Z0-9-]/g, ''); PRO.kind = 'lifetime'; lsSet(PROKEY, PRO); track('pro-unlocked-gift'); renderAll(); toast('Pro unlocked'); }
-        else { track('unlock-fail'); gcCount('unlock-fail-gift'); note.textContent = 'That gift code was not recognised. Check the spelling, or enter the email you paid with.'; } });
+        else { track('unlock-fail'); gcCount('unlock-fail-gift'); note.textContent = 'That gift code was not recognised. Check the spelling, or enter the email you paid with.'; } }).catch(function(){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
       return;
     }
     verifyLicense(k.toLowerCase()).then(function(j){ t.disabled = false;
       if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
       else { track('unlock-fail'); gcCount('unlock-fail-email'); note.textContent = 'No Pro purchase found for that email. Use the email on your Whop receipt; if it still fails, reply to the receipt and we will sort it out.'; }
-    }, function(){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a minute.'; });
+    }, function(){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
     return;
   }
   if(t.matches('a[data-buy]')){ trackOnce('buy-click'); return; }
@@ -1090,6 +1096,40 @@ if('IntersectionObserver' in window){
   var io = new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting && !isPro() && !BOUGHT) trackOnce('pro-view'); }); }, {threshold:0.5});
   setTimeout(function(){ io.observe($('proSec')); }, 1500);
 }
+
+/* ---------- another tab (or a backup restored on /my/) changed the saved data (11-30, audit B6) ----------
+   The new data is taken at once, so this tab never writes its old copy over it. The page is redrawn at once too, except while the
+   visitor is typing: then when they leave the field. Their place (which event/show/piece is open, cursor, selection) stays. */
+var LATE = false, LEFT = false, PTR = false, EAT = false;
+function isField(el){ return !!el && (/^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|file|range)$/.test(el.type))); }
+function readSaved(){
+  var o = tidy(lsGet(KEY, null)); if(!o) return false;
+  if(S.example){ SAVED = o; return false; }   // the example is on screen: "Back to my own orders" shows the new data
+  S = o; return true;
+}
+function rowId(el){ var d = el && el.dataset || {}; return d.hub ? d.hub + '/' + S.hubs.length : d.th ? S.preset : '-'; }
+function drawSaved(){ renderSettings(); $('orders').value = S.orders; parsedNote(); var n = $('shopName'); if(n) n.value = S.shop; }   // results stay: they belong to the last Check
+function redraw(){
+  LATE = LEFT = false;
+  var a = document.activeElement, q = '', s = null, b = null;
+  if(a && a !== document.body){ q = Array.prototype.map.call(a.attributes, function(x){ return x.name.indexOf('data-') === 0 ? '[' + x.name + '="' + x.value + '"]' : ''; }).join(''); try{ s = [a.selectionStart, a.selectionEnd]; }catch(e){} }
+  drawSaved();
+  if(!a || a === document.body || document.activeElement === a) return;
+  try{ b = a.id ? document.getElementById(a.id) : q ? document.querySelector(q) : null;
+    if(b){ b.focus({preventScroll: true}); if(s && s[0] != null) b.setSelectionRange(s[0], s[1]); else if(isField(b) && b.select) b.select(); } }catch(e){}
+}
+function drawWhenFree(){ if(!isField(document.activeElement) || !document.hasFocus()) redraw(); else LATE = true; }
+function takeSaved(){
+  var a = document.activeElement, id = rowId(a); if(!readSaved()) return;
+  if(document.activeElement === a && rowId(a) === id) drawWhenFree(); else redraw();   // the row being typed in moved or went away: redraw now
+}
+window.addEventListener('storage', function(e){ if(e.key === KEY) takeSaved(); else if(e.key === PROKEY) takePro(); });
+window.addEventListener('pageshow', function(e){ if(e.persisted){ takePro(); takeSaved(); } });   // Back button: the page slept while the data changed
+document.addEventListener('focusout', function(){ if(LATE){ LEFT = true; setTimeout(function(){ if(LATE && !PTR) redraw(); }, 0); } });
+document.addEventListener('pointerdown', function(e){ PTR = true; EAT = false; if(LATE && !isField(e.target)){ redraw(); EAT = !document.documentElement.contains(e.target); } }, true);   // a button drawn before the change must not act on the new data
+['pointerup', 'pointercancel'].forEach(function(n){ document.addEventListener(n, function(){ PTR = false; if(LATE && LEFT) setTimeout(function(){ if(LATE) redraw(); }, 0); }, true); });
+window.addEventListener('click', function(e){ if(EAT){ EAT = false; e.stopPropagation(); e.preventDefault(); } }, true);
+function takePro(){ loadPro(); if(isPro()) renderPro(); drawWhenFree(); }
 
 /* ---------- boot ---------- */
 loadPro(); affCode();
@@ -1102,6 +1142,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   var q = new URLSearchParams(location.search);
   var via = cleanVia(q.get('via')), af = (q.get('a') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
   if(VIA_EV) gcCount('via-' + VIA_EV);
+  if(UNSHARE) gcCount('unshare-' + UNSHARE);
   /* ?via=selftest: send every funnel event once as "<event>.selftest" only (through the same 700 ms queue), so delivery
      can be checked from a real browser on the laptop without touching the real counts. */
   if(via === 'selftest') Object.keys(FUNNEL_EV).forEach(function(n){ gcCount(n + '.selftest'); });
