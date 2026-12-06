@@ -710,7 +710,27 @@ function gcCount(name){ if(!GC_CODE) return; GCQ.push(name); if(!GCBUSY){ GCBUSY
 function track(name){ if(SRC === 'selftest'){ gcCount(name + '.selftest'); return; } gcCount(name); if(SRC && FUNNEL_EV[name]) gcCount(name + '.' + SRC); }
 function trackOnce(name){ if(ONCE[name]) return; ONCE[name] = 1; try{ if(sessionStorage.getItem('sh.once.' + name)) return; sessionStorage.setItem('sh.once.' + name, '1'); }catch(e){} track(name); }
 var started = false;
-function userEdit(){ if(S.example) return; if(!started){ started = true; trackOnce('tool-start'); } }   // nothing in the example counts as the user's own
+function userEdit(){ if(S.example) return; if(!started){ started = true; trackOnce('tool-start'); } uOwn(); }   // nothing in the example counts as the user's own
+/* ---------- unified funnel events (12-06, marketing/FUNNEL_STANDARD.md; added on top, the events above are unchanged) ----------
+   u-start / u-result / u-export / u-wall / u-return / u-size-<tier>, each at most once per tab, each also sent as <event>.mail (this tab came
+   in on a letter's ?via= code shNNN / shbNNNN, pass-on -s codes too) or <event>.web, through the same 700 ms queue. ?via=selftest sends
+   only <event>.selftest. Nothing in the example counts. u-size counts the orders with a US ZIP in their own pasted list (the free check's 5). */
+var U_TIERS = ['1', '2', '3-5', '6-10', '11-20', '21-50', '51+'], U_DONE = {};
+var U_EV = ['u-start', 'u-result', 'u-export', 'u-wall', 'u-return'].concat(U_TIERS.map(function(t){ return 'u-size-' + t; }));
+var U_MAIL = (function(){ try{ if(LETTER_CODE.test(cleanVia(new URLSearchParams(location.search).get('via')))) sessionStorage.setItem('sh.u.mail', '1'); return sessionStorage.getItem('sh.u.mail') === '1'; }catch(e){ return false; } })();
+function uTrack(name){
+  if(U_DONE[name]) return; U_DONE[name] = 1;
+  if(SRC === 'selftest'){ gcCount(name + '.selftest'); return; }
+  gcCount(name); gcCount(name + '.' + (U_MAIL ? 'mail' : 'web'));
+}
+function uTier(n){ return n >= 51 ? 6 : n >= 21 ? 5 : n >= 11 ? 4 : n >= 6 ? 3 : n >= 3 ? 2 : n >= 2 ? 1 : n >= 1 ? 0 : -1; }
+function uSize(n){   // every tier from the last one sent in this browser up to this one, once each (so u-size-X counts browsers that ever reached X)
+  var t = uTier(n), had = lsGet('sh.u.size', -1); if(typeof had !== 'number') had = -1;
+  for(var i = had + 1; i <= t; i++) uTrack('u-size-' + U_TIERS[i]);
+  if(t > had) lsSet('sh.u.size', t);
+}
+function uDay(){ return new Date().toISOString().slice(0, 10); }
+function uOwn(){ if(S.example) return; uTrack('u-start'); if(!lsGet('sh.u.day', '')) lsSet('sh.u.day', uDay()); }   // the day their own data was first touched, for u-return
 var SAVED = null;   // the user's own state, put aside while the example is on screen
 function leaveExample(){ if(!S.example) return; S = SAVED ? SAVED : blank(); S.example = false; SAVED = null; lastRun = null; CUR = WX; renderAll(); }
 
@@ -794,6 +814,7 @@ function parsedNote(){
     if(!isPro() && n > FREE_MAX) h += '. The free check covers the first ' + FREE_MAX + '; <a href="#proSec">Pro</a> checks all of them.';
   }
   $('parsed').innerHTML = h;
+  if(!S.example && n) uSize(n);   // 12-06 unified funnel
   return p;
 }
 function cfgFor(dest){ return {origin:cleanZip(S.origin), dest:dest, hubs:S.hubs.map(cleanZip).filter(Boolean).slice(0, isPro() ? 3 : 1), carrier:S.carrier, service:+S.service, buffer:!!S.buffer, dropDay:!!S.dropDay}; }
@@ -815,7 +836,7 @@ function runCheck(isExample){
   if(!o){ $('status').className = 'status err'; $('status').textContent = 'Type the 5-digit ZIP you ship from first.'; $('origin').focus(); return; }
   if(!p.orders.length){ $('status').className = 'status err'; $('status').textContent = 'No orders with a US ZIP found. Paste one order per line (name and ZIP) or an order CSV.'; $('orders').focus(); return; }
   var orders = p.orders, over = 0;
-  if(!isPro() && orders.length > FREE_MAX){ over = orders.length - FREE_MAX; orders = orders.slice(0, FREE_MAX); if(!isExample) trackOnce('limit-hit'); }
+  if(!isPro() && orders.length > FREE_MAX){ over = orders.length - FREE_MAX; orders = orders.slice(0, FREE_MAX); if(!isExample) trackOnce('limit-hit'); if(!isExample) uTrack('u-wall'); }
   if(!isExample){ trackOnce('check-run'); if(p.orders.length >= 2) trackOnce('paste-orders'); }
   var btn = $('btnCheck'); btn.disabled = true; $('btnExample').disabled = true;
   $('status').textContent = 'Getting forecasts…';
@@ -841,6 +862,7 @@ function runCheck(isExample){
     else { $('status').className = 'status'; $('status').textContent = (isExample ? 'Sample weather, not a real forecast. ' : 'Forecast fetched ') + tm + '. Check again the morning you pack.'; }
     if(!isExample){
       if(rows.some(function(x){ return x.j.kind !== 'unknown'; })) trackOnce('verdicts-ready');
+      if(rows.some(function(x){ return x.j.kind !== 'unknown'; })) uTrack('u-result');   // 12-06 unified funnel: a ship/hold verdict on their own orders
       if(rows.some(function(x){ return x.j.kind === 'hold'; })) trackOnce('hold-found');
       if(rows.some(function(x){ return x.j.kind !== 'ok' && x.j.kind !== 'hold' && x.j.kind !== 'unknown'; })) trackOnce('pack-found');
       if(rows.some(function(x){ return x.next && x.next.j; })) trackOnce('next-day-found');
@@ -1025,6 +1047,7 @@ $('buffer').addEventListener('change', function(){ userEdit(); S.buffer = this.c
 $('dropDay').addEventListener('change', function(){ userEdit(); S.dropDay = this.checked; save(); if(lastRun) runCheck(lastRun.example); });
 $('preset').addEventListener('change', function(){ userEdit(); S.preset = this.value; S.th = (S.edits && S.edits[S.preset]) ? JSON.parse(JSON.stringify(S.edits[S.preset])) : th0(S.preset); save(); renderSettings(); });
 $('orders').addEventListener('input', function(){ userEdit(); S.orders = this.value; save(); parsedNote(); });
+$('orders').addEventListener('input', function(){ if(!S.example && !isPro() && parseOrders(S.orders).orders.length > FREE_MAX) uTrack('u-wall'); });   // 12-06 unified funnel: their paste shows "free checks the first 5"
 document.addEventListener('input', function(e){
   var t = e.target;
   if(t.matches('[data-th]')){ userEdit(); var v = t.value.trim(), n = parseFloat(v.replace(/[^\d.-]/g, '')), key = t.getAttribute('data-th');
@@ -1046,7 +1069,7 @@ document.addEventListener('click', function(e){
     if(z && S.hubs.indexOf(z) >= 0){ S.hubs.splice(S.hubs.indexOf(z), 1); save(); renderSettings(); return; }
     if(S.hubs.length >= max){
       if(max === 1 && z){ S.hubs = [z]; save(); renderSettings(); return; }
-      if(!S.example) trackOnce('hub-limit'); toast(isPro() ? 'Three hubs at most' : 'Free checks one hub. Pro adds up to three.'); return;
+      if(!S.example) trackOnce('hub-limit'); if(!S.example) uTrack('u-wall'); toast(isPro() ? 'Three hubs at most' : 'Free checks one hub. Pro adds up to three.'); return;
     }
     S.hubs.push(z); save(); renderSettings();
     if(!z){ var ins = document.querySelectorAll('[data-hub]'); if(ins.length) ins[ins.length - 1].focus(); }
@@ -1064,15 +1087,15 @@ document.addEventListener('click', function(e){
   if(t.hasAttribute('data-note')){
     var row = lastRun && lastRun.rows[+t.getAttribute('data-note')]; if(!row) return;
     copyText(noteFor(row)).then(function(ok){ toast(ok === false ? 'Copy failed: select and copy by hand' : 'Note copied'); });
-    if(!lastRun.example) trackOnce('copy-note'); return;
+    if(!lastRun.example) trackOnce('copy-note'); if(!lastRun.example) uTrack('u-export'); return;
   }
-  if(t.id === 'btnCopySum'){ copyText(summaryText()).then(function(ok){ toast(ok === false ? 'Copy failed' : 'List copied'); }); if(!lastRun.example) trackOnce('export-copy'); return; }
-  if(t.id === 'btnPrint'){ renderPrint(); if(!lastRun.example) trackOnce('export-print'); window.print(); return; }
+  if(t.id === 'btnCopySum'){ copyText(summaryText()).then(function(ok){ toast(ok === false ? 'Copy failed' : 'List copied'); }); if(!lastRun.example) trackOnce('export-copy'); if(!lastRun.example) uTrack('u-export'); return; }
+  if(t.id === 'btnPrint'){ renderPrint(); if(!lastRun.example) trackOnce('export-print'); if(!lastRun.example) uTrack('u-export'); window.print(); return; }
   if(t.id === 'btnAllNotes'){
-    if(!isPro()){ if(!S.example) trackOnce('limit-hit'); $('proSec').scrollIntoView({behavior:'smooth'}); toast('Copying every note at once is in Pro'); return; }
+    if(!isPro()){ if(!S.example) trackOnce('limit-hit'); if(!S.example) uTrack('u-wall'); $('proSec').scrollIntoView({behavior:'smooth'}); toast('Copying every note at once is in Pro'); return; }
     var all = lastRun.rows.map(noteFor).filter(Boolean).join('\n\n----------\n\n');
     copyText(all || 'No notes needed: every order ships as is.').then(function(){ toast('All notes copied'); });
-    if(!lastRun.example) trackOnce('copy-note'); return;
+    if(!lastRun.example) trackOnce('copy-note'); if(!lastRun.example) uTrack('u-export'); return;
   }
   if(t.id === 'btnLic'){
     var k = ($('licKey').value || '').trim(), note = $('licNote'); if(!k) return;
@@ -1137,6 +1160,8 @@ loadPro(); affCode();
 var had = load();
 var lastSeen = +lsGet('sh.seen', 0); lsSet('sh.seen', Date.now());
 if(had && !S.example && cleanZip(S.origin)){ started = true; ONCE['tool-start'] = 1; if(lastSeen && Date.now() - lastSeen > 6 * 3600e3) trackOnce('return-visit'); }
+/* 12-06 unified funnel: their own setup or orders saved on an earlier day (or before these events existed) is a return */
+try{ if(had && !S.example && (cleanZip(S.origin) || parseOrders(S.orders).orders.length)){ var uD = lsGet('sh.u.day', ''); if(!uD){ uD = '0000-before-1206'; lsSet('sh.u.day', uD); } if(uD < uDay()) uTrack('u-return'); var uN = parseOrders(S.orders).orders.length; if(uN) uSize(uN); } }catch(e){}
 renderAll();
 if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src = '//gc.zgo.at/count.js'; gs.setAttribute('data-goatcounter', 'https://' + GC_CODE + '.goatcounter.com/count'); if(SRC === 'selftest') gs.setAttribute('data-goatcounter-settings', '{"no_onload": true}'); document.head.appendChild(gs); }
 (function(){
@@ -1147,6 +1172,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   /* ?via=selftest: send every funnel event once as "<event>.selftest" only (through the same 700 ms queue), so delivery
      can be checked from a real browser on the laptop without touching the real counts. */
   if(via === 'selftest') Object.keys(FUNNEL_EV).forEach(function(n){ gcCount(n + '.selftest'); });
+  if(via === 'selftest') U_EV.forEach(function(n){ uTrack(n); });   // 12-06 unified funnel
   if(af) track('aff-' + af);
   if(q.get('bought') === '1') trackOnce('bought-return');
   if(q.get('bought') === '1' && !isPro()){
