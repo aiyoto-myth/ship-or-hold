@@ -635,11 +635,11 @@ function save(){ if(!S.example) lsSet(KEY, S); }
 
 /* ---------- Pro ---------- */
 var SITE = 'https://samsbench.com/ship-or-hold/';
-var CHECKOUT_PLAN = 'plan_Ntju6s6EFi03c';   // Whop product prod_qaZxRSIJ35SW9, $19 one-time (suggested price, awaiting user review); ?a=<affiliate> uses this plan link
-var CHECKOUT_REDIRECT = 'https://whop.com/checkout/ch_wZkTU8AZ96rjWXQ/';   // same plan, returns buyers to SITE?bought=1#proSec
+var CHECKOUT_PLAN = 'plan_uNtiVc5vMBIQ4';   // 12-16 user: first month free, then $5/month (was $19 one-time plan_Ntju6s6EFi03c, its buyers stay Pro); Whop product prod_qaZxRSIJ35SW9; ?a=<affiliate> uses this plan link
+var CHECKOUT_REDIRECT = 'https://whop.com/checkout/ch_yRvj8R7Q3gJL8vy/';   // same monthly plan, returns buyers to SITE?bought=1#proSec
 var VERIFY_URL = 'https://app-bizz-api.whop.site/api/verify';
 var APP_KEY = 'ship-or-hold';
-var PRICE = '$19';
+var PRICE = '$5';   // a month, after a free first month
 /* 11-25 (attack fix #6, user approved): gift codes are checked by app-bizz-api; their fingerprints are no longer in this
    page, so they can't be cracked offline. giftAsk(h) asks the server once; GIFT keeps the old call sites working. */
 var GIFT_OK = {};
@@ -666,6 +666,15 @@ function checkGift(code){
 function verifyLicense(email){
   return fetch(VERIFY_URL, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({app:APP_KEY, email:email})})
     .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){ if(j && j.ok) return j; throw new Error('check failed'); });
+}
+/* 12-16: Pro is now monthly, so an email unlock is re-checked once a week; a cancelled or lapsed plan stops being Pro.
+   A failed check (offline, server down) keeps Pro. Gift codes are not re-checked. Old one-time buys stay valid on the server. */
+function recheckPro(){
+  if(!PRO.key || PRO.key.indexOf('gift:') === 0 || PRO.key.indexOf('@') < 0 || Date.now() - (+PRO.checked || 0) < 7 * 864e5) return;
+  try{ verifyLicense(PRO.key).then(function(j){
+    if(j.valid){ PRO.checked = Date.now(); lsSet(PROKEY, PRO); }
+    else { PRO = {key:'', kind:''}; try{ localStorage.removeItem(PROKEY); }catch(e){} track('pro-lapsed'); renderAll(); }
+  }, function(){}); }catch(e){}
 }
 
 /* ---------- measurement (GoatCounter) ----------
@@ -998,16 +1007,16 @@ function renderPrint(){
 function renderPro(){
   var el = $('proSec');
   if(isPro()){
-    el.innerHTML = '<h2>Pro is on</h2><p class="on">Every order checked, up to three hubs, all buyer notes in one copy, and the pack list prints without our footer. Thanks for buying.</p>'
+    el.innerHTML = '<h2>Pro is on</h2><p class="on">Every order checked, up to three hubs, all buyer notes in one copy, and the pack list prints without our footer. Thank you.</p>'
       + '<div class="prorow"><div><label class="f" for="shopName">Sign buyer notes as</label><input type="text" id="shopName" maxlength="60" value="' + esc(S.shop) + '" placeholder="Your shop name"></div></div>';
     return;
   }
   var u = buyUrl();
-  el.innerHTML = '<h2>Ship or Hold Pro · ' + PRICE + ' once</h2>'
-    + '<p class="price">One payment, no subscription. Keeps working on this device.</p>'
+  el.innerHTML = '<h2>Ship or Hold Pro · ' + PRICE + ' a month</h2>'
+    + '<p class="price">First month free, then ' + PRICE + ' a month. Cancel any time.</p>'
     + '<ul><li>Check every order in one go (free checks ' + FREE_MAX + ' at a time)</li><li>Up to three hubs on the route, for orders that change planes</li><li>Copy every buyer note at once</li><li>Pack list prints without the Ship or Hold footer</li></ul>'
-    + (u ? '<a class="btn buy" data-buy href="' + esc(u) + '" target="_blank" rel="noopener">Get Pro for ' + PRICE + '</a>' : '<p><b>Pro checkout opens soon.</b></p>')
-    + '<div class="prorow"><div><label class="f" for="licKey">Got a gift code, or already bought? Enter the code, or the email you paid with</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@shop.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="actnote" id="licNote" aria-live="polite"></p>'
+    + (u ? '<a class="btn buy" data-buy href="' + esc(u) + '" target="_blank" rel="noopener">Get Pro: first month free</a>' : '<p><b>Pro checkout opens soon.</b></p>')
+    + '<div class="prorow"><div><label class="f" for="licKey">Already have Pro? Enter the email you paid with, or a gift code</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@shop.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="actnote" id="licNote" aria-live="polite"></p>'
     + '<div class="prorow"><div><label class="f" for="shopName">Sign buyer notes as</label><input type="text" id="shopName" maxlength="60" value="' + esc(S.shop) + '" placeholder="Your shop name"></div></div>';
 }
 
@@ -1107,7 +1116,7 @@ document.addEventListener('click', function(e){
       return;
     }
     verifyLicense(k.toLowerCase()).then(function(j){ t.disabled = false;
-      if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
+      if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; PRO.checked = Date.now(); lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
       else { track('unlock-fail'); gcCount('unlock-fail-email'); note.textContent = 'No Pro purchase found for that email. Use the email on your Whop receipt; if it still fails, reply to the receipt and we will sort it out.'; }
     }, function(){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
     return;
@@ -1174,6 +1183,7 @@ if(GC_CODE){ var gs = document.createElement('script'); gs.async = true; gs.src 
   if(via === 'selftest') Object.keys(FUNNEL_EV).forEach(function(n){ gcCount(n + '.selftest'); });
   if(via === 'selftest') U_EV.forEach(function(n){ uTrack(n); });   // 12-06 unified funnel
   if(af) track('aff-' + af);
+  recheckPro();
   if(q.get('bought') === '1') trackOnce('bought-return');
   if(q.get('bought') === '1' && !isPro()){
     setTimeout(function(){ var ln = $('licNote'), lk = $('licKey'); if(ln) ln.textContent = 'Thanks! Enter the email you just used on Whop and press Unlock Pro.'; $('proSec').scrollIntoView(); if(lk) lk.focus(); }, 400);
