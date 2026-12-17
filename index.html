@@ -244,6 +244,7 @@ footer p{margin:6px 0}
         <button class="btn primary" type="button" id="btnCheck">Check orders</button>
         <button class="btn" type="button" id="btnExample">Try an example</button>
         <button class="btn small" type="button" id="btnClear">Clear</button>
+        <label class="btn small" for="ordersFile" style="display:inline-block">Open a CSV file</label><input type="file" id="ordersFile" accept=".csv,.tsv,.txt,text/csv,text/plain" style="display:none">
       </div>
       <div class="status" id="status" aria-live="polite"></div>
     </div>
@@ -710,7 +711,7 @@ var SRC = (function(){
 })();
 /* the link a recipient passes on carries their own code + "-s", so the ledger can see who spread it */
 function shareLink(){ var s = seenVias(), own = s.length ? String(s[s.length - 1]) : ''; return SITE + '?via=' + (/^(sh\d{3}|shb\d{4})$/.test(own) ? own + '-s' : 'share'); }
-var FUNNEL_EV = {'example':1, 'tool-start':1, 'paste-orders':1, 'check-run':1, 'verdicts-ready':1, 'hold-found':1, 'next-day-found':1, 'pack-found':1, 'copy-note':1, 'export-copy':1, 'export-print':1, 'limit-hit':1, 'hub-limit':1, 'return-visit':1, 'pro-view':1, 'buy-click':1, 'bought-return':1, 'pro-unlocked':1, 'pro-unlocked-gift':1, 'unlock-fail':1, 'share-copy':1};
+var FUNNEL_EV = {'example':1, 'tool-start':1, 'paste-orders':1, 'check-run':1, 'verdicts-ready':1, 'hold-found':1, 'next-day-found':1, 'pack-found':1, 'copy-note':1, 'export-copy':1, 'export-print':1, 'export-csv':1, 'open-file':1, 'limit-hit':1, 'hub-limit':1, 'return-visit':1, 'pro-view':1, 'buy-click':1, 'bought-return':1, 'pro-unlocked':1, 'pro-unlocked-gift':1, 'unlock-fail':1, 'share-copy':1};
 var GCQ = [], GCBUSY = false, ONCE = {};
 function gcDrain(){ if(!GCQ.length){ GCBUSY = false; return; } GCBUSY = true;
   if(!(window.goatcounter && window.goatcounter.count)){ setTimeout(gcDrain, 500); return; }
@@ -954,7 +955,7 @@ function renderResults(){
   var originHolds = R.rows.filter(function(x){ return x.j.kind === 'hold' && x.j.because && x.j.because.e.at === 'origin' && x.j.because.e.part === 'N'; });
   if(originHolds.length && originHolds.length === cnt.hold && !S.dropDay) h += '<div class="more"><b>' + originHolds.length + (originHolds.length === 1 ? ' order is' : ' orders are') + ' held because of your own night (' + originHolds[0].j.because.t + '°F).</b> If your boxes are at the carrier by the afternoon, tick "My boxes are with the carrier by the afternoon" under Your route.</div>';
   h += '<div class="sumbar"><div class="s-hold"><b>' + cnt.hold + '</b>hold</div><div class="s-pack"><b>' + cnt.pack + '</b>pack or box</div><div class="s-ok"><b>' + cnt.ok + '</b>ship as is</div><div class="s-other"><b>' + cnt.other + '</b>other</div></div>';
-  h += '<div class="acts" style="margin:0 0 12px"><button class="btn small" type="button" id="btnCopySum">Copy the list</button><button class="btn small" type="button" id="btnPrint">Print pack list</button><button class="btn small" type="button" id="btnAllNotes">Copy all buyer notes' + (isPro() ? '' : ' (Pro)') + '</button></div>';
+  h += '<div class="acts" style="margin:0 0 12px"><button class="btn small" type="button" id="btnCopySum">Copy the list</button><button class="btn small" type="button" id="btnPrint">Print pack list</button><button class="btn small" type="button" id="btnCsv">Download spreadsheet (CSV)</button><button class="btn small" type="button" id="btnAllNotes">Copy all buyer notes' + (isPro() ? '' : ' (Pro)') + '</button></div>';
   h += rows.map(function(x){ return labelHTML(x, x.i); }).join('');
   if(R.over) h += '<div class="more"><b>' + R.over + ' more ' + (R.over === 1 ? 'order' : 'orders') + ' not checked.</b> The free check covers ' + FREE_MAX + ' orders at a time. <a href="#proSec">Pro checks every order</a> in one go.</div>';
   el.innerHTML = h;
@@ -992,6 +993,19 @@ function summaryText(){
   if(R.over) lines.push(R.over + ' more orders not checked (free check: ' + FREE_MAX + ').');
   if(!isPro()) lines.push('', 'Made with Ship or Hold, free at ' + SITE + '?via=text');
   return lines.join('\n');
+}
+function packText(x){ return x.j.packHrs ? x.j.packHrs + '-hour heat pack' + (x.j.kind === 'insulate' ? ', insulated box' : '') : x.j.kind === 'coldpack' ? 'cold pack' : x.j.kind === 'box' ? 'insulated box, no pack' : ''; }
+function csvText(){
+  if(!lastRun) return '';
+  var R = lastRun, q = function(v){ v = String(v == null ? '' : v); if(/^[=+\-@]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var out = [['Call', 'Order', 'Name', 'ZIP', 'Pack', 'Why', 'Next safe ship day', 'Ship day', 'Arrives'].join(',')];
+  R.rows.forEach(function(x){ out.push([VLABEL[x.j.kind], x.o.id, x.o.name, x.o.zip, packText(x), why(x), x.next && x.next.j ? x.next.date : '', R.ship, x.r.arrive].map(q).join(',')); });
+  return '\ufeff' + out.join('\r\n') + '\r\n';
+}
+function downloadCsv(){
+  var b = new Blob([csvText()], {type:'text/csv;charset=utf-8'}), a = document.createElement('a'), d = lastRun.ship;
+  a.href = URL.createObjectURL(b); a.download = 'ship-or-hold-' + (/^\d{4}-\d\d-\d\d$/.test(d) ? d : 'orders') + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function renderPrint(){
   if(!lastRun){ $('printSheet').innerHTML = ''; return; }
@@ -1056,6 +1070,14 @@ $('buffer').addEventListener('change', function(){ userEdit(); S.buffer = this.c
 $('dropDay').addEventListener('change', function(){ userEdit(); S.dropDay = this.checked; save(); if(lastRun) runCheck(lastRun.example); });
 $('preset').addEventListener('change', function(){ userEdit(); S.preset = this.value; S.th = (S.edits && S.edits[S.preset]) ? JSON.parse(JSON.stringify(S.edits[S.preset])) : th0(S.preset); save(); renderSettings(); });
 $('orders').addEventListener('input', function(){ userEdit(); S.orders = this.value; save(); parsedNote(); });
+/* 12-17: open the export file itself instead of copy-paste (a seller with ~100 orders a week asked) */
+$('ordersFile').addEventListener('change', function(){
+  var f = this.files && this.files[0], inp = this; if(!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){ if(S.example) leaveExample(); var ta = $('orders'); ta.value = String(rd.result || ''); ta.dispatchEvent(new Event('input', {bubbles:true})); inp.value = ''; trackOnce('open-file'); toast('Opened ' + f.name); };
+  rd.onerror = function(){ toast('Could not read that file'); inp.value = ''; };
+  rd.readAsText(f);
+});
 $('orders').addEventListener('input', function(){ if(!S.example && !isPro() && parseOrders(S.orders).orders.length > FREE_MAX) uTrack('u-wall'); });   // 12-06 unified funnel: their paste shows "free checks the first 5"
 document.addEventListener('input', function(e){
   var t = e.target;
@@ -1099,6 +1121,7 @@ document.addEventListener('click', function(e){
     if(!lastRun.example) trackOnce('copy-note'); if(!lastRun.example) uTrack('u-export'); return;
   }
   if(t.id === 'btnCopySum'){ copyText(summaryText()).then(function(ok){ toast(ok === false ? 'Copy failed' : 'List copied'); }); if(!lastRun.example) trackOnce('export-copy'); if(!lastRun.example) uTrack('u-export'); return; }
+  if(t.id === 'btnCsv'){ downloadCsv(); if(!lastRun.example){ trackOnce('export-csv'); uTrack('u-export'); } return; }
   if(t.id === 'btnPrint'){ renderPrint(); if(!lastRun.example) trackOnce('export-print'); if(!lastRun.example) uTrack('u-export'); window.print(); return; }
   if(t.id === 'btnAllNotes'){
     if(!isPro()){ if(!S.example) trackOnce('limit-hit'); if(!S.example) uTrack('u-wall'); $('proSec').scrollIntoView({behavior:'smooth'}); toast('Copying every note at once is in Pro'); return; }
