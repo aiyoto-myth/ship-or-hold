@@ -477,10 +477,10 @@ function parseOrders(text){
   if(zc >= 0 && !splitCSV(text, sep).slice(1).some(function(r){ return cleanZip(r[zc], true); })) zc = -1;   // a heading like "name, zip" over plain lines
   if(zc >= 0){
     var rows = splitCSV(text, sep), h = rows[0], BAD = /note|message|company|item|product|title|sku|bill/i;
-    var nameC = findCol(h, [/^ship(ping)?[ _-]?(full[ _-]?)?name$/i, /(full ?name|^name).*(ship|deliver|recipient)/i, /^(recipient|recipient ?name|buyer ?name|customer ?name|full ?name)$/i], BAD);
+    var nameC = findCol(h, [/^ship(ping)?[ _-]?(full[ _-]?)?name$/i, /^ship ?to\W*(full ?)?name$/i, /(full ?name|^name).*(ship|deliver|recipient)/i, /^(recipient|recipient ?name|buyer ?name|customer ?name|full ?name)$/i], BAD);
     var firstC = findCol(h, [/first.*(ship|deliver)|(ship|deliver).*first/i, /^first ?name$/i], /bill/i), lastC = findCol(h, [/last.*(ship|deliver)|(ship|deliver).*last/i, /^last ?name$/i], /bill/i);
     if(nameC < 0 && firstC < 0) nameC = findCol(h, [/^billing ?name$/i, /^name$/i, /^(customer|buyer)$/i], /note|message/i);
-    var idC = findCol(h, [/^order ?(id|number|no\.?|#)$/i, /^order$/i, /^name$/i]);
+    var idC = findCol(h, [/^order ?(id|number|no\.?|#)$/i, /^order\W+(id|number|no\.?|#)$/i, /^order$/i, /^name$/i]);
     var cc = findCol(h, [/ship.*country|country.*ship/i, /^country( ?code)?$/i], /bill/i);
     var emC = findCol(h, [/^(e-?mail|buyer ?e-?mail|customer ?e-?mail|e-?mail.*bill.*|bill.*e-?mail)$/i]);
     var shippedC = findCol(h, [/^date ?shipped$/i]), fulfilC = findCol(h, [/^fulfill?ment ?status$/i]), cancelC = findCol(h, [/^cancell?ed ?at$/i]);
