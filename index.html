@@ -56,28 +56,35 @@ button,input,select,textarea{font:inherit;color:inherit}
 label.f{display:block;font-weight:700;font-size:14px;margin:0 0 5px}
 .fld{margin-bottom:14px}
 .fld:last-child{margin-bottom:0}
-input[type=text],select,textarea{width:100%;border:2px solid var(--line);background:#fff;border-radius:0;padding:8px 10px;font-size:16px}
-input[type=text]:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input[type=text],select,textarea{width:100%;border:2px solid var(--line);background:#fff;border-radius:0;padding:8px 10px;min-height:44px;font-size:16px}
+.row2 select{padding:8px 6px;font-size:15px}
+input::placeholder,textarea::placeholder{color:#575046;opacity:1}
+input[type=text]:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible,input[type=checkbox]:focus-visible,summary:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+input.sr:focus-visible + label.file-btn{outline:3px solid var(--ink);outline-offset:2px}
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:20;background:#f0a35e;color:var(--ink);font-weight:800;padding:10px 16px;border:2px solid var(--line);text-decoration:none}
+.skip-link:focus{left:12px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .hint{font-size:13.5px;margin:5px 0 0;color:var(--ink2)}
 .zipname{font-family:var(--mono);font-size:13px;margin-top:4px;min-height:1.2em}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:2px solid var(--line);background:#fff;padding:5px 8px;cursor:pointer;font-size:13.5px;font-weight:700;line-height:1.15;text-align:left}
+.chip{border:2px solid var(--line);background:#fff;padding:6px 9px;min-height:38px;cursor:pointer;font-size:13.5px;font-weight:700;line-height:1.15;text-align:left;transition:background .15s}
+.chip:hover:not([aria-pressed=true]):not(:disabled){background:#f5efe1}
 .chip small{display:block;font-family:var(--mono);font-weight:500;font-size:11.5px}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.chip[aria-pressed=true]:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .chip.off{border-style:dashed}
 .chip:disabled{cursor:not-allowed;border-style:dashed;background:transparent}
 .hubrow{display:flex;gap:6px;margin-bottom:6px}
 .hubrow input{flex:1}
-.hubrow button{flex:0 0 auto}
-.btn{border:2px solid var(--line);background:#fff;padding:9px 14px;font-weight:800;cursor:pointer;font-size:15px;border-radius:0}
+.hubrow button{flex:0 0 auto;min-height:44px}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--line);background:#fff;padding:9px 14px;min-height:44px;font-weight:800;cursor:pointer;font-size:15px;border-radius:0;transition:background .15s,border-color .15s}
 .btn:hover{background:var(--kraft)}
 .btn.primary{background:var(--ink);color:var(--paper)}
 .btn.primary:hover{background:#3a352d}
-.btn.small{padding:5px 9px;font-size:13.5px}
+.btn.small{padding:6px 10px;min-height:38px;font-size:13.5px}
 .btn:disabled{opacity:.55;cursor:wait}
-.check{display:flex;gap:8px;align-items:flex-start;font-size:14.5px}
-.check input{margin-top:3px;width:18px;height:18px;accent-color:var(--ink)}
+.check{display:flex;gap:10px;align-items:center;font-size:14.5px;min-height:44px;cursor:pointer}
+.check input{margin:0;width:20px;height:20px;flex:none;accent-color:var(--ink)}
 
 /* the scale: one bar per goods type */
 .scale{margin-top:8px;border:2px solid var(--line);font-family:var(--mono);font-size:11.5px}
@@ -89,9 +96,9 @@ input[type=text]:focus,select:focus,textarea:focus,button:focus-visible,a:focus-
 .scale .src{padding:5px 7px;border-top:1px solid var(--line);background:#fff;font-family:var(--sans);font-size:12.5px}
 .b-hold{background:var(--hold);color:#fff}.b-ins{background:var(--ins);color:#fff}.b-pack{background:#f0a35e;color:var(--ink)}.b-ok{background:#9fcfa9;color:var(--ink)}.b-cold{background:#8db7e6;color:var(--ink)}.b-station{background:#b7a2de;color:var(--ink)}
 details.th{margin-top:8px}
-details.th summary{cursor:pointer;font-weight:700;font-size:14px}
+details.th summary{cursor:pointer;font-weight:700;font-size:14px;padding:10px 0;min-height:44px}
 .thgrid{display:grid;grid-template-columns:1fr 78px;gap:6px 8px;align-items:center;margin-top:8px;font-size:13.5px}
-.thgrid input{padding:5px 7px;font-size:15px;font-family:var(--mono)}
+.thgrid input{padding:5px 7px;min-height:40px;font-size:15px;font-family:var(--mono)}
 
 /* orders */
 textarea{min-height:150px;font-family:var(--mono);font-size:14px;line-height:1.5;resize:vertical}
@@ -106,6 +113,7 @@ textarea{min-height:150px;font-family:var(--mono);font-size:14px;line-height:1.5
 .sumbar button:last-child{border-right:0}
 .sumbar button:hover{background:#f5efe1}
 .sumbar button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.sumbar button[aria-pressed=true]:focus-visible{outline:3px solid #f0a35e;outline-offset:-4px}
 .sumbar button[aria-pressed=true] b{color:var(--paper)}
 .sumbar b{display:block;font-size:26px;font-weight:900;font-stretch:120%;line-height:1}
 .sumbar .s-hold b{color:var(--hold)}.sumbar .s-pack b{color:var(--pack)}.sumbar .s-ok b{color:var(--ok)}.sumbar .s-other b{color:var(--cold)}
@@ -151,11 +159,14 @@ textarea{min-height:150px;font-family:var(--mono);font-size:14px;line-height:1.5
 .pro ul{margin:8px 0 12px;padding-left:20px}
 .pro li{margin:3px 0}
 .pro .price{font-family:var(--mono);font-size:15px}
-.pro .btn{background:var(--paper);color:var(--ink);border-color:var(--paper)}
-.pro .btn.buy{background:#f0a35e;border-color:#f0a35e;font-size:17px;padding:11px 18px;text-decoration:none;display:inline-block}
+.pro .btn{background:var(--paper);color:var(--ink);border-color:var(--paper);white-space:nowrap}
+.pro .btn:hover{background:var(--kraft);border-color:var(--kraft)}
+.pro .btn.buy{background:#f0a35e;border-color:#f0a35e;font-size:17px;padding:11px 20px;min-height:48px;text-decoration:none;display:inline-flex;align-items:center}
+.pro .btn.buy:hover{background:#f5b67a;border-color:#f5b67a}
+.pro :focus-visible,.pro input:focus{outline:3px solid #f0a35e;outline-offset:2px}
 .pro input[type=text]{border-color:var(--paper);color:var(--ink);background:#fff}
-.pro input[type=text]::placeholder{color:#665e54}
-.pro .trust{font-size:13.5px;margin:8px 0 0;opacity:.92}
+.pro input[type=text]::placeholder{color:#575046;opacity:1}
+.pro .trust{font-size:13.5px;margin:8px 0 0;color:#f3eee4}
 .pro label.f{color:var(--paper)}
 .pro .on{font-size:17px;font-weight:700}
 .prorow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
@@ -165,7 +176,12 @@ textarea{min-height:150px;font-family:var(--mono);font-size:14px;line-height:1.5
 footer{margin-top:26px;font-size:13.5px;max-width:80ch}
 footer p{margin:6px 0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;font-weight:700;display:none;z-index:9;border:2px solid var(--paper)}
-.sr{position:absolute;left:-9999px}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media (max-width:700px){
+  .btn.small{min-height:44px;padding:8px 12px}
+  .chip{min-height:44px;min-width:44px;padding:8px 10px}
+  .thgrid input{min-height:44px}
+}
 
 /* print: the pack list only */
 #printSheet{display:none}
@@ -181,6 +197,7 @@ footer p{margin:6px 0}
 </style>
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to orders</a>
 <div class="wrap">
 
 <header class="mast">
@@ -242,43 +259,44 @@ footer p{margin:6px 0}
   </div>
 </aside>
 
-<main>
+<main id="main" tabindex="-1">
   <section class="panel" aria-label="Orders">
     <h2>Orders <small id="orderCount"></small></h2>
     <div class="pbody">
       <label class="f" for="orders">Paste an order export (Etsy, Shopify, any CSV with a ZIP column) or one order per line: name and ZIP</label>
       <textarea id="orders" spellcheck="false" placeholder="#1042 Dana Ruiz, 55401&#10;#1043 Marcus Lee 80202&#10;Priya N. 02108"></textarea>
-      <div class="parsed" id="parsed"></div>
+      <div class="parsed" id="parsed" aria-live="polite"></div>
       <div class="acts">
         <button class="btn primary" type="button" id="btnCheck">Check orders</button>
         <button class="btn" type="button" id="btnExample">Load realistic sample</button>
         <button class="btn small" type="button" id="btnClear">Clear</button>
-        <label class="btn small" for="ordersFile" style="display:inline-block">Open a CSV file</label><input type="file" id="ordersFile" accept=".csv,.tsv,.txt,text/csv,text/plain" style="display:none">
+        <input type="file" id="ordersFile" class="sr" accept=".csv,.tsv,.txt,text/csv,text/plain"><label class="btn small file-btn" for="ordersFile">Open a CSV file</label>
       </div>
       <div class="status" id="status" aria-live="polite"></div>
     </div>
   </section>
 
-  <section id="results" style="margin-top:18px"></section>
+  <section id="results" aria-label="Order results" style="margin-top:18px"></section>
 
-  <section class="share" id="shareSec">
+  <section class="share" id="shareSec" aria-label="Share this tool">
     <p>Know another seller who mails live plants or animals? Send them the page.</p>
     <button class="btn small ghost" id="btnShare" type="button">Copy a link to send them</button> <span class="hint" id="shareMsg" aria-live="polite"></span>
   </section>
 
   <section class="pro" id="proSec" aria-label="Ship or Hold Pro"></section>
-
-  <footer>
-    <p>Forecasts come from the US National Weather Service (api.weather.gov), fetched when you press Check. Forecasts change: check again the morning you pack. US addresses only. ZIP locations: <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0) and US Census ZIP-area centers.</p>
-    <p>The temperature bands are the published guidelines named under the scale (USARK, Reptiles Express, Palmstreet, Predatory Plants). Set your own if you know your stock better. This page makes the call from the numbers; the decision to ship is yours. Your orders and settings stay on this device; only ZIP-area coordinates go to the weather service, and only the email you type to unlock Pro is sent, to check the purchase.</p>
-    <p>Made by Sam at <a href="https://samsbench.com/?via=sh-footer">All tools at samsbench.com</a>, small tools for small shops.</p>
-  <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p></footer>
-
-  <div id="printSheet"></div>
 </main>
 </div>
+
+<footer>
+  <p>Forecasts come from the US National Weather Service (api.weather.gov), fetched when you press Check. Forecasts change: check again the morning you pack. US addresses only. ZIP locations: <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0) and US Census ZIP-area centers.</p>
+  <p>The temperature bands are the published guidelines named under the scale (USARK, Reptiles Express, Palmstreet, Predatory Plants). Set your own if you know your stock better. This page makes the call from the numbers; the decision to ship is yours. Your orders and settings stay on this device; only ZIP-area coordinates go to the weather service, and only the email you type to unlock Pro is sent, to check the purchase.</p>
+  <p>Made by Sam at <a href="https://samsbench.com/?via=sh-footer">All tools at samsbench.com</a>, small tools for small shops.</p>
+  <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p>
+</footer>
+
+<div id="printSheet"></div>
 </div>
-<div class="toast" id="toast" role="status"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function(){
@@ -1030,7 +1048,7 @@ function renderPrint(){
   if(!lastRun){ $('printSheet').innerHTML = ''; return; }
   var R = lastRun;
   var h = '<h2>Pack list: shipping ' + esc(dayName(R.ship)) + ', arriving ' + esc(dayName(R.rows[0].r.arrive)) + '</h2><p>' + (R.example ? 'Example with made-up weather.' : 'Forecast fetched ' + esc(R.at.toLocaleString('en-US', {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'})) + '.') + ' Guideline: ' + esc(PRESETS[S.preset].label) + (JSON.stringify(S.th) !== JSON.stringify(th0(S.preset)) ? ' (edited)' : '') + '.</p>';
-  h += '<table><thead><tr><th>Call</th><th>Order</th><th>Name</th><th>ZIP</th><th>Pack</th><th>Why</th><th>Packed</th></tr></thead><tbody>';
+  h += '<table><thead><tr><th scope="col">Call</th><th scope="col">Order</th><th scope="col">Name</th><th scope="col">ZIP</th><th scope="col">Pack</th><th scope="col">Why</th><th scope="col">Packed</th></tr></thead><tbody>';
   R.rows.forEach(function(x){ h += '<tr><td class="mk">' + esc(VLABEL[x.j.kind]) + '</td><td>' + esc(x.o.id) + '</td><td>' + esc(x.o.name) + '</td><td>' + esc(x.o.zip) + '</td><td>' + (x.j.packHrs ? x.j.packHrs + '-hour heat pack' + (x.j.kind === 'insulate' ? ', insulated box' : '') : x.j.kind === 'coldpack' ? 'cold pack' : x.j.kind === 'box' ? 'insulated box, no pack' : '') + '</td><td>' + esc(why(x)) + (x.next && x.next.j ? '. Next: ' + esc(dayName(x.next.date)) : '') + '</td><td>&#9744;</td></tr>'; });
   h += '</tbody></table>' + (isPro() ? '' : '<p>Made with Ship or Hold · samsbench.com/ship-or-hold</p>');
   $('printSheet').innerHTML = h;
