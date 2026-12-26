@@ -187,6 +187,7 @@ footer p{margin:6px 0}
 #printSheet{display:none}
 @media print{
   body{background:#fff}
+  .skip-link,.toast{display:none!important}
   .wrap>*:not(#printSheet){display:none!important}
   #printSheet{display:block;font-family:var(--sans);color:#000}
   #printSheet h2{font-size:20px;margin:0 0 4px}
@@ -1042,7 +1043,7 @@ function csvText(){
 function downloadCsv(){
   var b = new Blob([csvText()], {type:'text/csv;charset=utf-8'}), a = document.createElement('a'), d = lastRun.ship;
   a.href = URL.createObjectURL(b); a.download = 'ship-or-hold-' + (/^\d{4}-\d\d-\d\d$/.test(d) ? d : 'orders') + '.csv';
-  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
 }
 function renderPrint(){
   if(!lastRun){ $('printSheet').innerHTML = ''; return; }
@@ -1052,6 +1053,20 @@ function renderPrint(){
   R.rows.forEach(function(x){ h += '<tr><td class="mk">' + esc(VLABEL[x.j.kind]) + '</td><td>' + esc(x.o.id) + '</td><td>' + esc(x.o.name) + '</td><td>' + esc(x.o.zip) + '</td><td>' + (x.j.packHrs ? x.j.packHrs + '-hour heat pack' + (x.j.kind === 'insulate' ? ', insulated box' : '') : x.j.kind === 'coldpack' ? 'cold pack' : x.j.kind === 'box' ? 'insulated box, no pack' : '') + '</td><td>' + esc(why(x)) + (x.next && x.next.j ? '. Next: ' + esc(dayName(x.next.date)) : '') + '</td><td>&#9744;</td></tr>'; });
   h += '</tbody></table>' + (isPro() ? '' : '<p>Made with Ship or Hold · samsbench.com/ship-or-hold</p>');
   $('printSheet').innerHTML = h;
+}
+window.addEventListener('beforeprint', function(){
+  if(lastRun) renderPrint();
+  else $('printSheet').innerHTML = '<p>Paste your orders and press Check orders first, then print.</p>';
+});
+function rejudgeLast(){
+  if(!lastRun || !lastRun.rows.length) return;
+  var ship = lastRun.ship, wx = CUR;
+  lastRun.rows = lastRun.rows.map(function(x){
+    var c = cfgFor(x.o.zip), r = route(ship, c), j = judge(r, wx, S.th), nx = null;
+    if(!SHIPPABLE[j.kind]) nx = nextSafe(ship, c, wx, S.th, S.shipDays);
+    return {o:x.o, r:r, j:j, next:nx};
+  });
+  renderResults();
 }
 
 /* ---------- Pro section ---------- */
@@ -1107,10 +1122,10 @@ $('carrier').addEventListener('change', function(){ userEdit(); var was = S.carr
   var pres = (HUB_PRESETS[was] || []).map(function(p){ return p[0]; });
   if(S.hubs.length === 1 && pres.indexOf(S.hubs[0]) >= 0) S.hubs = HUB_PRESETS[S.carrier].length ? [HUB_PRESETS[S.carrier][0][0]] : [];
   save(); renderSettings(); });
-$('service').addEventListener('change', function(){ userEdit(); S.service = +this.value; save(); renderSettings(); });
-$('buffer').addEventListener('change', function(){ userEdit(); S.buffer = this.checked; save(); });
+$('service').addEventListener('change', function(){ userEdit(); S.service = +this.value; save(); renderSettings(); rejudgeLast(); });
+$('buffer').addEventListener('change', function(){ userEdit(); S.buffer = this.checked; save(); rejudgeLast(); });
 $('dropDay').addEventListener('change', function(){ userEdit(); S.dropDay = this.checked; save(); if(lastRun) runCheck(lastRun.example); });
-$('preset').addEventListener('change', function(){ userEdit(); S.preset = this.value; S.th = (S.edits && S.edits[S.preset]) ? JSON.parse(JSON.stringify(S.edits[S.preset])) : th0(S.preset); save(); renderSettings(); });
+$('preset').addEventListener('change', function(){ userEdit(); S.preset = this.value; S.th = (S.edits && S.edits[S.preset]) ? JSON.parse(JSON.stringify(S.edits[S.preset])) : th0(S.preset); save(); renderSettings(); rejudgeLast(); });
 $('orders').addEventListener('input', function(){ userEdit(); S.orders = this.value; save(); parsedNote(); });
 /* 12-17: open the export file itself instead of copy-paste (a seller with ~100 orders a week asked) */
 $('ordersFile').addEventListener('change', function(){
@@ -1128,14 +1143,14 @@ document.addEventListener('input', function(e){
     else if(isFinite(n)){ S.th[key] = Math.round(n); t.removeAttribute('aria-invalid'); }
     else t.setAttribute('aria-invalid', 'true');   // keep the last good number
     if(S.preset !== 'custom'){ S.edits = S.edits || {}; S.edits[S.preset] = JSON.parse(JSON.stringify(S.th)); }
-    save(); renderScale(); }
+    save(); renderScale(); rejudgeLast(); }
   else if(t.matches('[data-hub]')){ userEdit(); S.hubs[+t.getAttribute('data-hub')] = t.value.trim(); save(); }
   else if(t.id === 'shopName'){ S.shop = t.value; save(); }
 });
 document.addEventListener('click', function(e){
   var t = e.target.closest ? e.target.closest('button, a') : null; if(!t) return;
   if(t.hasAttribute('data-ship')){ userEdit(); S.ship = t.getAttribute('data-ship'); save(); renderSettings(); if(lastRun) runCheck(lastRun.example); return; }
-  if(t.hasAttribute('data-wd')){ userEdit(); var w = +t.getAttribute('data-wd'), i = S.shipDays.indexOf(w); if(i >= 0){ if(S.shipDays.length > 1) S.shipDays.splice(i, 1); } else S.shipDays.push(w); save(); renderSettings(); return; }
+  if(t.hasAttribute('data-wd')){ userEdit(); var w = +t.getAttribute('data-wd'), i = S.shipDays.indexOf(w); if(i >= 0){ if(S.shipDays.length > 1) S.shipDays.splice(i, 1); } else S.shipDays.push(w); save(); renderSettings(); rejudgeLast(); return; }
   if(t.hasAttribute('data-delhub')){ userEdit(); S.hubs.splice(+t.getAttribute('data-delhub'), 1); save(); renderSettings(); return; }
   if(t.hasAttribute('data-addhub')){
     userEdit(); var z = t.getAttribute('data-addhub'), max = isPro() ? 3 : 1;
@@ -1179,13 +1194,13 @@ document.addEventListener('click', function(e){
     if(k.indexOf('@') < 0){
       checkGift(k).then(function(ok){ t.disabled = false;
         if(ok){ PRO.key = 'gift:' + k.toUpperCase().replace(/[^A-Z0-9-]/g, ''); PRO.kind = 'lifetime'; lsSet(PROKEY, PRO); track('pro-unlocked-gift'); renderAll(); toast('Pro unlocked'); }
-        else { track('unlock-fail'); gcCount('unlock-fail-gift'); note.textContent = 'That gift code was not recognised. Check the spelling, or enter the email you paid with.'; } }).catch(function(){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
+        else { track('unlock-fail'); gcCount('unlock-fail-gift'); note.textContent = 'That gift code was not recognised. Check the spelling, or enter the email you paid with.'; } }).catch(function(err){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = (err && err.message === 'http 429') ? 'Too many attempts right now. Wait a minute and try again.' : 'Could not check right now. Check your connection and try again in a few minutes.'; });
       return;
     }
     verifyLicense(k.toLowerCase()).then(function(j){ t.disabled = false;
       if(j.valid){ PRO.key = k.toLowerCase(); PRO.kind = j.kind || 'lifetime'; PRO.checked = Date.now(); lsSet(PROKEY, PRO); track('pro-unlocked'); renderAll(); toast('Pro unlocked'); }
       else { track('unlock-fail'); gcCount('unlock-fail-email'); note.textContent = 'No Pro purchase found for that email. Use the email on your Whop receipt; if it still fails, reply to the receipt and we will sort it out.'; }
-    }, function(){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = 'Could not check right now. Check your connection and try again in a few minutes.'; });
+    }, function(err){ t.disabled = false; track('unlock-fail'); gcCount('unlock-fail-net'); note.textContent = (err && err.message === 'http 429') ? 'Too many attempts right now. Wait a minute and try again.' : 'Could not check right now. Check your connection and try again in a few minutes.'; });
     return;
   }
   if(t.matches('a[data-buy]')){ trackOnce('buy-click'); return; }
