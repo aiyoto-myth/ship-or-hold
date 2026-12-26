@@ -12,6 +12,7 @@
 <meta property="og:url" content="https://samsbench.com/ship-or-hold/">
 <meta property="og:image" content="https://samsbench.com/ship-or-hold/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%231c1a17'/%3E%3Crect x='3' y='3' width='26' height='26' rx='3' fill='%23e4d3b3'/%3E%3Cpath d='M7 11h18v13H7z' fill='%23fffdf8' stroke='%231c1a17' stroke-width='2'/%3E%3Cpath d='M7 11l3-4h12l3 4' fill='%23f0a35e' stroke='%231c1a17' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M16 14v7m-3-3.5h6' stroke='%2321703a' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -51,7 +52,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .panel>h2 small{font-family:var(--mono);font-weight:500;font-size:12px;text-transform:none;letter-spacing:0}
 .pbody{padding:14px}
 .set{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
-@media (max-width:960px){.set{position:static}}
+@media (max-width:960px){.set{position:static;max-height:none;overflow:visible}}
 label.f{display:block;font-weight:700;font-size:14px;margin:0 0 5px}
 .fld{margin-bottom:14px}
 .fld:last-child{margin-bottom:0}
@@ -101,10 +102,15 @@ textarea{min-height:150px;font-family:var(--mono);font-size:14px;line-height:1.5
 
 /* results */
 .sumbar{display:flex;flex-wrap:wrap;gap:0;border:2px solid var(--line);background:var(--paper);margin-bottom:12px}
-.sumbar div{flex:1 1 0;min-width:0;padding:9px 12px;border-right:2px solid var(--line);font-size:13px}
-.sumbar div:last-child{border-right:0}
+.sumbar button{flex:1 1 0;min-width:0;padding:9px 12px;border:0;border-right:2px solid var(--line);background:transparent;text-align:left;cursor:pointer;font-size:13px}
+.sumbar button:last-child{border-right:0}
+.sumbar button:hover{background:#f5efe1}
+.sumbar button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.sumbar button[aria-pressed=true] b{color:var(--paper)}
 .sumbar b{display:block;font-size:26px;font-weight:900;font-stretch:120%;line-height:1}
 .sumbar .s-hold b{color:var(--hold)}.sumbar .s-pack b{color:var(--pack)}.sumbar .s-ok b{color:var(--ok)}.sumbar .s-other b{color:var(--cold)}
+.sample-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;margin:0 0 12px;background:#f0a35e;color:var(--ink);border:2px solid var(--line);font-weight:700;font-size:14.5px}
+.filter-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px;font-size:14px}
 .when{font-size:14.5px;margin:0 0 12px;padding:10px 12px;background:var(--paper);border:2px solid var(--line)}
 .label{background:var(--paper);border:2px solid var(--line);margin-bottom:12px;display:grid;grid-template-columns:minmax(150px,210px) 1fr 160px;position:relative}
 .label .who{padding:12px;border-right:2px dashed var(--line)}
@@ -147,7 +153,9 @@ textarea{min-height:150px;font-family:var(--mono);font-size:14px;line-height:1.5
 .pro .price{font-family:var(--mono);font-size:15px}
 .pro .btn{background:var(--paper);color:var(--ink);border-color:var(--paper)}
 .pro .btn.buy{background:#f0a35e;border-color:#f0a35e;font-size:17px;padding:11px 18px;text-decoration:none;display:inline-block}
-.pro input[type=text]{border-color:var(--paper)}
+.pro input[type=text]{border-color:var(--paper);color:var(--ink);background:#fff}
+.pro input[type=text]::placeholder{color:#665e54}
+.pro .trust{font-size:13.5px;margin:8px 0 0;opacity:.92}
 .pro label.f{color:var(--paper)}
 .pro .on{font-size:17px;font-weight:700}
 .prorow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
@@ -179,6 +187,7 @@ footer p{margin:6px 0}
   <div class="id">
     <h1>Ship <span class="or">or</span> Hold</h1>
     <p class="lede">Paste this week's orders. For each one you get the forecast where you ship from, at the carrier hub and at your buyer's door, and a call: ship it, add a heat pack, or hold it. Made for people who mail live plants and animals.</p>
+    <p class="hint" style="margin-top:8px">Free for up to 5 orders &amp; 1 hub · <a href="#proSec"><b>Pro ($5/mo, first month free)</b></a> checks every order &amp; up to 3 hubs.</p>
   </div>
   <div class="codes" aria-hidden="true">
     <div class="k-ok"><b>SHIP</b>route is in your safe range</div>
@@ -242,7 +251,7 @@ footer p{margin:6px 0}
       <div class="parsed" id="parsed"></div>
       <div class="acts">
         <button class="btn primary" type="button" id="btnCheck">Check orders</button>
-        <button class="btn" type="button" id="btnExample">Try an example</button>
+        <button class="btn" type="button" id="btnExample">Load realistic sample</button>
         <button class="btn small" type="button" id="btnClear">Clear</button>
         <label class="btn small" for="ordersFile" style="display:inline-block">Open a CSV file</label><input type="file" id="ordersFile" accept=".csv,.tsv,.txt,text/csv,text/plain" style="display:none">
       </div>
@@ -262,7 +271,7 @@ footer p{margin:6px 0}
   <footer>
     <p>Forecasts come from the US National Weather Service (api.weather.gov), fetched when you press Check. Forecasts change: check again the morning you pack. US addresses only. ZIP locations: <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0) and US Census ZIP-area centers.</p>
     <p>The temperature bands are the published guidelines named under the scale (USARK, Reptiles Express, Palmstreet, Predatory Plants). Set your own if you know your stock better. This page makes the call from the numbers; the decision to ship is yours. Your orders and settings stay on this device; only ZIP-area coordinates go to the weather service, and only the email you type to unlock Pro is sent, to check the purchase.</p>
-    <p>Made by Sam at <a href="https://samsbench.com/?via=sh-footer">samsbench.com</a>, small tools for small shops.</p>
+    <p>Made by Sam at <a href="https://samsbench.com/?via=sh-footer">All tools at samsbench.com</a>, small tools for small shops.</p>
   <p class="sb-contact" style="margin:10px 0 0;font-size:14px">Questions or refunds: <a href="mailto:sam@samsbench.com">sam@samsbench.com</a> · <a href="https://samsbench.com/privacy/">Privacy</a> · <a href="https://samsbench.com/terms/">Terms</a> · <a href="https://samsbench.com/refund/">Refunds (30 days)</a></p></footer>
 
   <div id="printSheet"></div>
@@ -811,7 +820,8 @@ function renderScale(){
 }
 
 /* ---------- orders + results ---------- */
-var lastRun = null;
+var lastRun = null, activeFilter = 'all';
+function filterBucket(kind){ return kind === 'hold' ? 'hold' : (kind === 'pack' || kind === 'insulate' || kind === 'box' || kind === 'coldpack') ? 'pack' : kind === 'ok' ? 'ok' : 'other'; }
 function parsedNote(){
   var p = parseOrders(S.orders);
   var n = p.orders.length;
@@ -864,6 +874,7 @@ function runCheck(isExample){
       return {o:x, r:r, j:j, next:nx};
     });
     lastRun = {ship:ship, rows:rows, over:over, total:p.orders.length, skipped:p.skipped, at:new Date(), example:!!isExample};
+    activeFilter = 'all';
     renderResults();
     var tm = lastRun.at.toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
     var failed = isExample ? [] : runKeys.filter(function(k){ return WX[k] && WX[k].err; });
@@ -893,7 +904,7 @@ function why(row){
     if(j.missing === 'beyond') return 'The forecast doesn\'t reach ' + dayName(row.r.arrive) + ' yet';
     var k = errOf(row), w = k && wx[k]; return 'No forecast for ' + k + ': ' + ((w && ERRTXT[w.err]) || 'unknown ZIP');
   }
-  if(j.kind === 'ok') return 'Low ' + j.lo.t + '°' + (j.hi ? ', high ' + j.hi.t + '°' : '') + ' on the way' + late;
+  if(j.kind === 'ok') return (j.lo ? 'Low ' + j.lo.t + '°' : 'In safe range') + (j.hi ? ', high ' + j.hi.t + '°' : '') + ' on the way' + late;
   if(j.kind === 'box') return 'Cool nights (' + j.lo.t + '°) and warm days (' + j.hi.t + '°): an insulated box, no heat or cold pack' + late;
   if(j.kind === 'mixed') return 'Low ' + j.lo.t + '° ' + whereText(j.lo.e, wx) + ' and high ' + j.hi.t + '° ' + whereText(j.hi.e, wx) + ': needs both warmth and cooling, your call';
   var b = j.because; if(!b) return '';
@@ -944,19 +955,27 @@ function labelHTML(row, idx){
 function renderResults(){
   var el = $('results');
   if(!lastRun){
-    el.innerHTML = '<div class="empty"><b>How it works</b><ol><li>Type the ZIP you ship from, your carrier and the hub your boxes go through.</li><li>Pick what you ship: the safe temperatures come from published shipping guidelines (you can change them).</li><li>Paste your orders and press Check. Each order gets the coldest night and hottest day on its route, and a call.</li></ol></div>';
+    el.innerHTML = '<div class="empty"><b>How it works</b><ol><li>Type the ZIP you ship from, your carrier and the hub your boxes go through.</li><li>Pick what you ship: the safe temperatures come from published shipping guidelines (you can change them).</li><li>Paste your orders and press Check. Each order gets the coldest night and hottest day on its route, and a call.</li></ol><p style="margin:14px 0 0"><button class="btn primary" type="button" id="btnSampleEmpty">Load realistic sample (5 orders)</button></p></div>';
     return;
   }
   var R = lastRun, cnt = {hold:0, pack:0, ok:0, other:0};
-  R.rows.forEach(function(x){ var k = x.j.kind; if(k === 'hold') cnt.hold++; else if(k === 'pack' || k === 'insulate' || k === 'box' || k === 'coldpack') cnt.pack++; else if(k === 'ok') cnt.ok++; else cnt.other++; });
+  R.rows.forEach(function(x){ cnt[filterBucket(x.j.kind)]++; });
   var rows = R.rows.slice().map(function(x, i){ x.i = i; return x; }).sort(function(a, b){ return RANK[b.j.kind] - RANK[a.j.kind] || a.i - b.i; });
+  var shown = activeFilter === 'all' ? rows : rows.filter(function(x){ return filterBucket(x.j.kind) === activeFilter; });
   var r0 = R.rows[0].r;
-  var h = '<div class="when"><b>' + (R.example ? 'Example with made-up weather. ' : '') + 'Shipping ' + dayName(R.ship) + '</b> by ' + {fedex:'FedEx', ups:'UPS', usps:'USPS'}[S.carrier] + ' ' + (S.service == 1 ? 'overnight' : S.service + '-day') + ', arriving ' + dayName(r0.arrive) + '. Pick another ship day under Your route to compare.' + (R.example ? ' <button class="btn small" type="button" id="btnBackMine">Back to my own orders</button>' : '') + '</div>';
+  var h = '';
+  if(R.example) h += '<div class="sample-bar"><span>Sample orders with made-up weather so you can see Hold, Heat pack &amp; Ship calls.</span><button class="btn small" type="button" id="btnBackMine">Clear sample &amp; start mine</button></div>';
+  h += '<div class="when"><b>Shipping ' + dayName(R.ship) + '</b> by ' + {fedex:'FedEx', ups:'UPS', usps:'USPS'}[S.carrier] + ' ' + (S.service == 1 ? 'overnight' : S.service + '-day') + ', arriving ' + dayName(r0.arrive) + '. Pick another ship day under Your route to compare.</div>';
   var originHolds = R.rows.filter(function(x){ return x.j.kind === 'hold' && x.j.because && x.j.because.e.at === 'origin' && x.j.because.e.part === 'N'; });
   if(originHolds.length && originHolds.length === cnt.hold && !S.dropDay) h += '<div class="more"><b>' + originHolds.length + (originHolds.length === 1 ? ' order is' : ' orders are') + ' held because of your own night (' + originHolds[0].j.because.t + '°F).</b> If your boxes are at the carrier by the afternoon, tick "My boxes are with the carrier by the afternoon" under Your route.</div>';
-  h += '<div class="sumbar"><div class="s-hold"><b>' + cnt.hold + '</b>hold</div><div class="s-pack"><b>' + cnt.pack + '</b>pack or box</div><div class="s-ok"><b>' + cnt.ok + '</b>ship as is</div><div class="s-other"><b>' + cnt.other + '</b>other</div></div>';
+  h += '<div class="sumbar" role="group" aria-label="Filter results by call">'
+    + '<button type="button" class="s-hold" data-filter="hold" aria-pressed="' + (activeFilter === 'hold') + '"><b>' + cnt.hold + '</b>hold</button>'
+    + '<button type="button" class="s-pack" data-filter="pack" aria-pressed="' + (activeFilter === 'pack') + '"><b>' + cnt.pack + '</b>pack or box</button>'
+    + '<button type="button" class="s-ok" data-filter="ok" aria-pressed="' + (activeFilter === 'ok') + '"><b>' + cnt.ok + '</b>ship as is</button>'
+    + '<button type="button" class="s-other" data-filter="other" aria-pressed="' + (activeFilter === 'other') + '"><b>' + cnt.other + '</b>other</button></div>';
+  if(activeFilter !== 'all') h += '<div class="filter-bar"><span>Showing ' + shown.length + ' of ' + rows.length + ' orders.</span><button class="btn small" type="button" data-filter="all">Show all orders</button></div>';
   h += '<div class="acts" style="margin:0 0 12px"><button class="btn small" type="button" id="btnCopySum">Copy the list</button><button class="btn small" type="button" id="btnPrint">Print pack list</button><button class="btn small" type="button" id="btnCsv">Download spreadsheet (CSV)</button><button class="btn small" type="button" id="btnAllNotes">Copy all buyer notes' + (isPro() ? '' : ' (Pro)') + '</button></div>';
-  h += rows.map(function(x){ return labelHTML(x, x.i); }).join('');
+  h += shown.length ? shown.map(function(x){ return labelHTML(x, x.i); }).join('') : '<div class="more">No orders in this category. <button class="btn small" type="button" data-filter="all">Show all orders</button></div>';
   if(R.over) h += '<div class="more"><b>' + R.over + ' more ' + (R.over === 1 ? 'order' : 'orders') + ' not checked.</b> The free check covers ' + FREE_MAX + ' orders at a time. <a href="#proSec">Pro checks every order</a> in one go.</div>';
   el.innerHTML = h;
   renderPrint();
@@ -997,7 +1016,7 @@ function summaryText(){
 function packText(x){ return x.j.packHrs ? x.j.packHrs + '-hour heat pack' + (x.j.kind === 'insulate' ? ', insulated box' : '') : x.j.kind === 'coldpack' ? 'cold pack' : x.j.kind === 'box' ? 'insulated box, no pack' : ''; }
 function csvText(){
   if(!lastRun) return '';
-  var R = lastRun, q = function(v){ v = String(v == null ? '' : v); if(/^[=+\-@]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var R = lastRun, q = function(v){ v = String(v == null ? '' : v); if(/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   var out = [['Call', 'Order', 'Name', 'ZIP', 'Pack', 'Why', 'Next safe ship day', 'Ship day', 'Arrives'].join(',')];
   R.rows.forEach(function(x){ out.push([VLABEL[x.j.kind], x.o.id, x.o.name, x.o.zip, packText(x), why(x), x.next && x.next.j ? x.next.date : '', R.ship, x.r.arrive].map(q).join(',')); });
   return '\ufeff' + out.join('\r\n') + '\r\n';
@@ -1029,7 +1048,7 @@ function renderPro(){
   el.innerHTML = '<h2>Ship or Hold Pro · ' + PRICE + ' a month</h2>'
     + '<p class="price">First month free, then ' + PRICE + ' a month. Cancel any time.</p>'
     + '<ul><li>Check every order in one go (free checks ' + FREE_MAX + ' at a time)</li><li>Up to three hubs on the route, for orders that change planes</li><li>Copy every buyer note at once</li><li>Pack list prints without the Ship or Hold footer</li></ul>'
-    + (u ? '<a class="btn buy" data-buy href="' + esc(u) + '" target="_blank" rel="noopener">Get Pro: first month free</a>' : '<p><b>Pro checkout opens soon.</b></p>')
+    + (u ? '<a class="btn buy" data-buy href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">Get Pro: first month free</a><p class="trust">Secure checkout by Whop (Card, Apple Pay, PayPal). Receipt for your books &amp; 30-day refund guarantee.</p>' : '<p><b>Pro checkout opens soon.</b></p>')
     + '<div class="prorow"><div><label class="f" for="licKey">Already have Pro? Enter the email you paid with, or a gift code</label><input type="text" id="licKey" autocomplete="email" spellcheck="false" placeholder="you@shop.com or GIFT-CODE"></div><div style="flex:0"><button class="btn" type="button" id="btnLic">Unlock Pro</button></div></div><p class="actnote" id="licNote" aria-live="polite"></p>'
     + '<div class="prorow"><div><label class="f" for="shopName">Sign buyer notes as</label><input type="text" id="shopName" maxlength="60" value="' + esc(S.shop) + '" placeholder="Your shop name"></div></div>';
 }
@@ -1060,7 +1079,12 @@ function example(){
 function renderAll(){ renderSettings(); $('orders').value = S.orders; parsedNote(); renderResults(); renderPro(); }
 $('origin').addEventListener('focus', function(){ if(S.example){ leaveExample(); } });
 $('orders').addEventListener('focus', function(){ if(S.example){ leaveExample(); } });
-$('origin').addEventListener('input', function(){ userEdit(); S.origin = this.value.trim(); save(); var z = cleanZip(S.origin); $('originName').textContent = S.origin && !z ? 'Type a 5-digit US ZIP' : (placeName(z) || ''); });
+$('origin').addEventListener('input', function(){
+  userEdit(); S.origin = this.value.trim(); save();
+  var z = cleanZip(S.origin), pl = placeName(z);
+  $('originName').textContent = S.origin && !z ? 'Type a 5-digit US ZIP' : (pl || '');
+  if(z && !pl){ loadZips().then(function(){ if(cleanZip(S.origin) === z) $('originName').textContent = placeName(z) || 'ZIP not found in US list'; }).catch(function(){}); }
+});
 $('carrier').addEventListener('change', function(){ userEdit(); var was = S.carrier; S.carrier = this.value;
   var pres = (HUB_PRESETS[was] || []).map(function(p){ return p[0]; });
   if(S.hubs.length === 1 && pres.indexOf(S.hubs[0]) >= 0) S.hubs = HUB_PRESETS[S.carrier].length ? [HUB_PRESETS[S.carrier][0][0]] : [];
@@ -1112,9 +1136,10 @@ document.addEventListener('click', function(e){
     return;
   }
   if(t.id === 'btnCheck'){ runCheck(S.example); return; }
-  if(t.id === 'btnExample'){ example(); trackOnce('example'); lastRun = null; renderAll(); runCheck(true); return; }
+  if(t.id === 'btnExample' || t.id === 'btnSampleEmpty'){ example(); trackOnce('example'); lastRun = null; activeFilter = 'all'; renderAll(); runCheck(true); return; }
   if(t.id === 'btnBackMine'){ leaveExample(); return; }
-  if(t.id === 'btnClear'){ if(S.example){ leaveExample(); return; } var keep = {origin:S.example ? '' : S.origin, carrier:S.carrier, service:S.service, hubs:S.hubs, preset:S.preset, th:S.th, buffer:S.buffer, shipDays:S.shipDays, shop:S.example ? '' : S.shop}; S = Object.assign(blank(), keep); lastRun = null; save(); renderAll(); return; }
+  if(t.hasAttribute('data-filter')){ var fk = t.getAttribute('data-filter'); activeFilter = (fk === 'all' || activeFilter === fk) ? 'all' : fk; renderResults(); return; }
+  if(t.id === 'btnClear'){ if(S.example){ leaveExample(); return; } var keep = {origin:S.origin, carrier:S.carrier, service:S.service, hubs:S.hubs, preset:S.preset, th:S.th, buffer:S.buffer, dropDay:S.dropDay, shipDays:S.shipDays, shop:S.shop}; S = Object.assign(blank(), keep); lastRun = null; activeFilter = 'all'; save(); renderAll(); return; }
   if(t.hasAttribute('data-note')){
     var row = lastRun && lastRun.rows[+t.getAttribute('data-note')]; if(!row) return;
     copyText(noteFor(row)).then(function(ok){ toast(ok === false ? 'Copy failed: select and copy by hand' : 'Note copied'); });
@@ -1130,7 +1155,8 @@ document.addEventListener('click', function(e){
     if(!lastRun.example) trackOnce('copy-note'); if(!lastRun.example) uTrack('u-export'); return;
   }
   if(t.id === 'btnLic'){
-    var k = ($('licKey').value || '').trim(), note = $('licNote'); if(!k) return;
+    var k = ($('licKey').value || '').trim(), note = $('licNote');
+    if(!k){ note.textContent = 'Enter the email you paid with, or your gift code.'; $('licKey').focus(); return; }
     t.disabled = true; note.textContent = 'Checking…';
     if(k.indexOf('@') < 0){
       checkGift(k).then(function(ok){ t.disabled = false;
@@ -1147,6 +1173,7 @@ document.addEventListener('click', function(e){
   if(t.matches('a[data-buy]')){ trackOnce('buy-click'); return; }
 });
 document.addEventListener('auxclick', function(e){ var a = e.button === 1 && e.target.closest && e.target.closest('a[data-buy]'); if(a) trackOnce('buy-click'); });
+document.addEventListener('keydown', function(e){ if(e.key === 'Enter' && e.target && e.target.id === 'licKey'){ e.preventDefault(); var b = $('btnLic'); if(b) b.click(); } });
 if('IntersectionObserver' in window){
   var BOUGHT = /[?&]bought=1/.test(location.search);
   var io = new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting && !isPro() && !BOUGHT) trackOnce('pro-view'); }); }, {threshold:0.5});
