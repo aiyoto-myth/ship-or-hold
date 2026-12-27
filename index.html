@@ -305,7 +305,34 @@ footer p{margin:6px 0}
 var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function lsGet(k, d){ try{ var t = localStorage.getItem(k); return t ? JSON.parse(t) : d; }catch(e){ return d; } }
-function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+function prunePointCache(maxKeep){
+  try{
+    var now = Date.now(), pts = [], i, k, o;
+    for(i = localStorage.length - 1; i >= 0; i--){
+      k = localStorage.key(i);
+      if(!k || k.indexOf('sh.pt.') !== 0) continue;
+      o = lsGet(k, null);
+      if(!o || typeof o.at !== 'number' || now - o.at >= 7 * 864e5) localStorage.removeItem(k);
+      else pts.push({k:k, at:o.at});
+    }
+    if(pts.length > maxKeep){
+      pts.sort(function(a, b){ return a.at - b.at; });
+      for(i = 0; i < pts.length - maxKeep; i++) localStorage.removeItem(pts[i].k);
+    }
+  }catch(e){}
+}
+function lsSet(k, v){
+  var s; try{ s = JSON.stringify(v); localStorage.setItem(k, s); return true; }catch(e){
+    if(k.indexOf('sh.pt.') !== 0){
+      prunePointCache(0);
+      try{ localStorage.setItem(k, s); return true; }catch(e2){}
+    } else {
+      prunePointCache(50);
+      try{ localStorage.setItem(k, s); return true; }catch(e2){}
+    }
+    return false;
+  }
+}
 
 /* ---------- guidelines (each band boundary goes to the more protective side) ----------
    holdLo: low at or below -> hold.  insLo: at or below -> heat pack + insulated box.  packLo: at or below -> heat pack.
@@ -624,6 +651,8 @@ function forecastFor(ll){ return pointFor(ll).then(function(o){ return getJSON(o
 function fetchWx(zip){
   if(WX[zip] && !WX[zip].err && Date.now() - WX[zip].at < 45 * 60e3) return Promise.resolve(WX[zip]);
   if(WXQ[zip]) return WXQ[zip];
+  var wxKeys = Object.keys(WX);
+  if(wxKeys.length > 300){ var now = Date.now(); wxKeys.forEach(function(k){ if(WX[k] && now - WX[k].at >= 45 * 60e3) delete WX[k]; }); }
   var ll = zipLL(zip);
   if(!ll){ WX[zip] = {err:'zip', at:Date.now()}; return Promise.resolve(WX[zip]); }
   WXQ[zip] = forecastFor(ll).catch(function(e){
@@ -740,11 +769,14 @@ var SRC = (function(){
 /* the link a recipient passes on carries their own code + "-s", so the ledger can see who spread it */
 function shareLink(){ var s = seenVias(), own = s.length ? String(s[s.length - 1]) : ''; return SITE + '?via=' + (/^(sh\d{3}|shb\d{4})$/.test(own) ? own + '-s' : 'share'); }
 var FUNNEL_EV = {'example':1, 'tool-start':1, 'paste-orders':1, 'check-run':1, 'verdicts-ready':1, 'hold-found':1, 'next-day-found':1, 'pack-found':1, 'copy-note':1, 'export-copy':1, 'export-print':1, 'export-csv':1, 'open-file':1, 'limit-hit':1, 'hub-limit':1, 'return-visit':1, 'pro-view':1, 'buy-click':1, 'bought-return':1, 'pro-unlocked':1, 'pro-unlocked-gift':1, 'unlock-fail':1, 'share-copy':1};
-var GCQ = [], GCBUSY = false, ONCE = {};
+var GCQ = [], GCBUSY = false, GCWAITS = 0, ONCE = {};
 function gcDrain(){ if(!GCQ.length){ GCBUSY = false; return; } GCBUSY = true;
-  if(!(window.goatcounter && window.goatcounter.count)){ setTimeout(gcDrain, 500); return; }
+  if(!(window.goatcounter && window.goatcounter.count)){
+    if(++GCWAITS > 60){ GCQ.length = 0; GCBUSY = false; return; }
+    setTimeout(gcDrain, 500); return;
+  }
   var n = GCQ.shift(); try{ window.goatcounter.count({path:n, title:n, event:true}); }catch(e){} setTimeout(gcDrain, 700); }
-function gcCount(name){ if(!GC_CODE) return; GCQ.push(name); if(!GCBUSY){ GCBUSY = true; setTimeout(gcDrain, 1500); } }
+function gcCount(name){ if(!GC_CODE || GCWAITS > 60 || GCQ.length >= 200) return; GCQ.push(name); if(!GCBUSY){ GCBUSY = true; setTimeout(gcDrain, 1500); } }
 function track(name){ if(SRC === 'selftest'){ gcCount(name + '.selftest'); return; } gcCount(name); if(SRC && FUNNEL_EV[name]) gcCount(name + '.' + SRC); }
 function trackOnce(name){ if(ONCE[name]) return; ONCE[name] = 1; try{ if(sessionStorage.getItem('sh.once.' + name)) return; sessionStorage.setItem('sh.once.' + name, '1'); }catch(e){} track(name); }
 var started = false;
@@ -767,7 +799,7 @@ function uSize(n){   // every tier from the last one sent in this browser up to 
   for(var i = had + 1; i <= t; i++) uTrack('u-size-' + U_TIERS[i]);
   if(t > had) lsSet('sh.u.size', t);
 }
-function uDay(){ return new Date().toISOString().slice(0, 10); }
+function uDay(){ return todayLocal(); }
 function uOwn(){ if(S.example) return; uTrack('u-start'); if(!lsGet('sh.u.day', '')) lsSet('sh.u.day', uDay()); }   // the day their own data was first touched, for u-return
 var SAVED = null;   // the user's own state, put aside while the example is on screen
 function leaveExample(){ if(!S.example) return; S = SAVED ? SAVED : blank(); S.example = false; SAVED = null; lastRun = null; CUR = WX; renderAll(); }
@@ -803,7 +835,9 @@ function renderSettings(){
   $('hubHint').textContent = S.carrier === 'usps' ? 'USPS has no single hub: add the ZIP of the processing center your tracking usually shows, or leave it empty to check only your end and theirs.' :
     (S.hubs.length ? 'Overnight air almost always goes through the main hub. Not sure? Look at an old tracking page.' : 'No hub: nights in transit are checked at your end and your buyer\'s end.') + (isPro() ? '' : ' Free: one hub. Pro: up to three.');
   // goods
-  $('preset').innerHTML = Object.keys(PRESETS).map(function(k){ return '<option value="' + k + '"' + (S.preset === k ? ' selected' : '') + '>' + esc(PRESETS[k].label) + '</option>'; }).join('');
+  var pSel = $('preset');
+  if(!pSel.options.length) pSel.innerHTML = Object.keys(PRESETS).map(function(k){ return '<option value="' + k + '">' + esc(PRESETS[k].label) + '</option>'; }).join('');
+  pSel.value = S.preset;
   renderScale();
   $('thGrid').innerHTML = TH_KEYS.map(function(t){ var v = S.th[t[0]]; return '<label for="th_' + t[0] + '">' + esc(t[1]) + ' (°F)</label><input type="text" inputmode="numeric" id="th_' + t[0] + '" data-th="' + t[0] + '" value="' + (v == null ? '' : esc(v)) + '" placeholder="off">'; }).join('');
   // days
@@ -973,7 +1007,7 @@ function labelHTML(row, idx){
 }
 function renderResults(){
   var el = $('results');
-  if(!lastRun){
+  if(!lastRun || !lastRun.rows.length){
     el.innerHTML = '<div class="empty"><b>How it works</b><ol><li>Type the ZIP you ship from, your carrier and the hub your boxes go through.</li><li>Pick what you ship: the safe temperatures come from published shipping guidelines (you can change them).</li><li>Paste your orders and press Check. Each order gets the coldest night and hottest day on its route, and a call.</li></ol><p style="margin:14px 0 0"><button class="btn primary" type="button" id="btnSampleEmpty">Load realistic sample (5 orders)</button></p></div>';
     return;
   }
@@ -1041,6 +1075,7 @@ function csvText(){
   return '\ufeff' + out.join('\r\n') + '\r\n';
 }
 function downloadCsv(){
+  if(!lastRun || !lastRun.rows.length) return;
   var b = new Blob([csvText()], {type:'text/csv;charset=utf-8'}), a = document.createElement('a'), d = lastRun.ship;
   a.href = URL.createObjectURL(b); a.download = 'ship-or-hold-' + (/^\d{4}-\d\d-\d\d$/.test(d) ? d : 'orders') + '.csv';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
@@ -1126,7 +1161,7 @@ $('service').addEventListener('change', function(){ userEdit(); S.service = +thi
 $('buffer').addEventListener('change', function(){ userEdit(); S.buffer = this.checked; save(); rejudgeLast(); });
 $('dropDay').addEventListener('change', function(){ userEdit(); S.dropDay = this.checked; save(); if(lastRun) runCheck(lastRun.example); });
 $('preset').addEventListener('change', function(){ userEdit(); S.preset = this.value; S.th = (S.edits && S.edits[S.preset]) ? JSON.parse(JSON.stringify(S.edits[S.preset])) : th0(S.preset); save(); renderSettings(); rejudgeLast(); });
-$('orders').addEventListener('input', function(){ userEdit(); S.orders = this.value; save(); parsedNote(); });
+$('orders').addEventListener('input', function(){ userEdit(); S.orders = this.value; save(); var p = parsedNote(); if(!S.example && !isPro() && p.orders.length > FREE_MAX) uTrack('u-wall'); });
 /* 12-17: open the export file itself instead of copy-paste (a seller with ~100 orders a week asked) */
 $('ordersFile').addEventListener('change', function(){
   var f = this.files && this.files[0], inp = this; if(!f) return;
@@ -1135,7 +1170,6 @@ $('ordersFile').addEventListener('change', function(){
   rd.onerror = function(){ toast('Could not read that file'); inp.value = ''; };
   rd.readAsText(f);
 });
-$('orders').addEventListener('input', function(){ if(!S.example && !isPro() && parseOrders(S.orders).orders.length > FREE_MAX) uTrack('u-wall'); });   // 12-06 unified funnel: their paste shows "free checks the first 5"
 document.addEventListener('input', function(e){
   var t = e.target;
   if(t.matches('[data-th]')){ userEdit(); var v = t.value.trim(), n = parseFloat(v.replace(/[^\d.-]/g, '')), key = t.getAttribute('data-th');
@@ -1183,6 +1217,7 @@ document.addEventListener('click', function(e){
   if(t.id === 'btnPrint'){ renderPrint(); if(!lastRun.example) trackOnce('export-print'); if(!lastRun.example) uTrack('u-export'); window.print(); return; }
   if(t.id === 'btnAllNotes'){
     if(!isPro()){ if(!S.example) trackOnce('limit-hit'); if(!S.example) uTrack('u-wall'); $('proSec').scrollIntoView({behavior:'smooth'}); toast('Copying every note at once is in Pro'); return; }
+    if(!lastRun || !lastRun.rows.length) return;
     var all = lastRun.rows.map(noteFor).filter(Boolean).join('\n\n----------\n\n');
     copyText(all || 'No notes needed: every order ships as is.').then(function(){ toast('All notes copied'); });
     if(!lastRun.example) trackOnce('copy-note'); if(!lastRun.example) uTrack('u-export'); return;
@@ -1209,8 +1244,10 @@ document.addEventListener('auxclick', function(e){ var a = e.button === 1 && e.t
 document.addEventListener('keydown', function(e){ if(e.key === 'Enter' && e.target && e.target.id === 'licKey'){ e.preventDefault(); var b = $('btnLic'); if(b) b.click(); } });
 if('IntersectionObserver' in window){
   var BOUGHT = /[?&]bought=1/.test(location.search);
-  var io = new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting && !isPro() && !BOUGHT) trackOnce('pro-view'); }); }, {threshold:0.5});
-  setTimeout(function(){ io.observe($('proSec')); }, 1500);
+  if(!BOUGHT){
+    var io = new IntersectionObserver(function(es){ es.forEach(function(en){ if(en.isIntersecting){ if(!isPro()) trackOnce('pro-view'); io.disconnect(); } }); }, {threshold:0.5});
+    setTimeout(function(){ if(!isPro() && $('proSec')) io.observe($('proSec')); else io.disconnect(); }, 1500);
+  }
 }
 
 /* ---------- another tab (or a backup restored on /my/) changed the saved data (11-30, audit B6) ----------
@@ -1228,7 +1265,7 @@ function drawSaved(){ renderSettings(); $('orders').value = S.orders; parsedNote
 function redraw(){
   LATE = LEFT = false;
   var a = document.activeElement, q = '', s = null, b = null;
-  if(a && a !== document.body){ q = Array.prototype.map.call(a.attributes, function(x){ return x.name.indexOf('data-') === 0 ? '[' + x.name + '="' + x.value + '"]' : ''; }).join(''); try{ s = [a.selectionStart, a.selectionEnd]; }catch(e){} }
+  if(a && a !== document.body){ var ce = function(v){ return (window.CSS && CSS.escape) ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'); }; q = Array.prototype.map.call(a.attributes, function(x){ return x.name.indexOf('data-') === 0 ? '[' + x.name + '="' + ce(x.value) + '"]' : ''; }).join(''); try{ s = [a.selectionStart, a.selectionEnd]; }catch(e){} }
   drawSaved();
   if(!a || a === document.body || document.activeElement === a) return;
   try{ b = a.id ? document.getElementById(a.id) : q ? document.querySelector(q) : null;
@@ -1248,6 +1285,7 @@ window.addEventListener('click', function(e){ if(EAT){ EAT = false; e.stopPropag
 function takePro(){ loadPro(); if(isPro()) renderPro(); drawWhenFree(); }
 
 /* ---------- boot ---------- */
+prunePointCache(200);
 loadPro(); affCode();
 var had = load();
 var lastSeen = +lsGet('sh.seen', 0); lsSet('sh.seen', Date.now());
